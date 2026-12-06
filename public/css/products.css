@@ -47,5 +47,8 @@
 .products-page .inventory-dialog{border-radius:12px;padding:22px;width:min(400px,calc(100% - 24px))}
 .products-page .inventory-dialog h3{font-size:18px}
 .products-page .inventory-dialog .label{font-size:9px}
+.products-page .inventory-dialog .stock-current{margin:6px 0 15px;padding:9px 12px;border:1px solid #e5e9e9;border-radius:9px;background:#f6f7f7}
+.products-page .inventory-dialog .stock-current .label{margin:0;color:#607d86}
+.products-page .inventory-dialog .stock-current .inventory-stock{display:inline-block;margin-top:4px}
 .products-page .inventory-dialog .btn{font-size:10px}
 @media(max-width:720px){.products-page .main{padding:12px 10px 20px 0}.products-page .topbar-meta{gap:0}.products-page .topbar-meta>span{display:none}.products-page .head{margin:22px 0 18px}.inventory-toolbar{align-items:flex-start;flex-direction:column;gap:9px}.inventory-actions{width:100%}.inventory-actions form{width:100%;max-width:none}.inventory-note{line-height:1.5}.inventory-footer{gap:10px}}

@@ -8,6 +8,7 @@ use App\Services\WithdrawalWorkflow;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ProductController extends Controller
 {
@@ -53,18 +54,34 @@ class ProductController extends Controller
             'sku' => ['required', 'string', 'max:50', Rule::unique('products')->ignore($product->id)],
             'barcode' => ['required', 'string', 'max:100', Rule::unique('products')->ignore($product->id)],
             'name' => 'required|string|max:150',
-            'stock' => 'required|integer|min:0',
-            'reason' => 'required|string|max:500',
+            'adjustment' => 'nullable|integer',
+            'reason' => [Rule::requiredIf(fn () => (int) $request->input('adjustment') !== 0), 'nullable', 'string', 'max:500'],
         ]);
         DB::transaction(function () use ($product, $data, $request, $workflow) {
             $product = Product::lockForUpdate()->findOrFail($product->id);
             $before = $product->only(['sku', 'barcode', 'name', 'stock']);
-            $product->update(collect($data)->only(['sku', 'barcode', 'name', 'stock'])->all());
-            $difference = $product->stock - $before['stock'];
-            if ($difference !== 0) {
-                StockAdjustment::create(['product_id' => $product->id, 'user_id' => $request->user()->id, 'quantity' => $difference, 'stock_after' => $product->stock, 'reason' => $data['reason'], 'created_at' => now()]);
+            $adjustment = (int) ($data['adjustment'] ?? 0);
+            $newStock = $before['stock'] + $adjustment;
+            if ($newStock < 0) {
+                throw ValidationException::withMessages(['adjustment' => 'Stok tidak boleh negatif.']);
             }
-            $workflow->audit(null, $request->user()->id, 'product_updated', ['product_id' => $product->id, 'before' => $before, 'after' => $product->only(['sku', 'barcode', 'name', 'stock']), 'reason' => $data['reason']]);
+            $product->update([
+                'sku' => $data['sku'],
+                'barcode' => $data['barcode'],
+                'name' => $data['name'],
+                'stock' => $newStock,
+            ]);
+            if ($adjustment !== 0) {
+                StockAdjustment::create([
+                    'product_id' => $product->id,
+                    'user_id' => $request->user()->id,
+                    'quantity' => $adjustment,
+                    'stock_after' => $newStock,
+                    'reason' => $data['reason'],
+                    'created_at' => now(),
+                ]);
+            }
+            $workflow->audit(null, $request->user()->id, 'product_updated', ['product_id' => $product->id, 'before' => $before, 'after' => $product->only(['sku', 'barcode', 'name', 'stock']), 'adjustment' => $adjustment, 'reason' => $data['reason'] ?? null]);
         });
         return back()->with('success', 'Produk diperbarui.');
     }
